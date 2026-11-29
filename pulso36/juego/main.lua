@@ -640,16 +640,17 @@ local function prepararLienzos()
     if cacheTema == tema then return end
     cacheTema = tema
     cacheFondo = cacheFondo or lg.newCanvas(W, H)
+    local previo = lg.getCanvas()
     lg.setCanvas(cacheFondo); lg.clear(C.fondo)
     color(C.trama)
     for y = 0, H, 16 do for x = (y / 16) % 2 * 8, W, 16 do px(x, y, 2, 2) end end
-    lg.setCanvas()
+    lg.setCanvas(previo)
     if C.barrido then
         cacheBarrido = cacheBarrido or lg.newCanvas(W, H)
         lg.setCanvas(cacheBarrido); lg.clear(0, 0, 0, 0)
         lg.setColor(0, 0, 0, 1)
         for y = 0, H, 3 do px(0, y, W, 1) end
-        lg.setCanvas()
+        lg.setCanvas(previo)
     end
 end
 local function fondo()
@@ -2102,7 +2103,8 @@ end
 -- La escena (fondo, recuadros, textos, gráficas) se dibuja 4 veces por segundo en un lienzo, o al apretar un botón;
 -- en cada cuadro solo se pega ese lienzo y se dibuja lo que se mueve: corazón, electrocardiograma y barrido.
 local lienzoEscena, ultimaEscena = nil, -1
-function love.draw()
+local lienzoFinal
+local function dibujarCuadro()
     local e = salida(limitar(transicion, 0, 1))
     local animando = transicion < 0.999
     lienzoEscena = lienzoEscena or lg.newCanvas(W, H)
@@ -2115,7 +2117,7 @@ function love.draw()
         lg.push(); lg.translate(0, (1 - e) * 12)
         E[escena].dibujar()
         lg.pop()
-        lg.setCanvas()
+        lg.setCanvas(lienzoFinal)
     end
     lg.setColor(1, 1, 1); lg.draw(lienzoEscena)
     lg.push(); lg.translate(0, (1 - e) * 12)
@@ -2127,6 +2129,19 @@ function love.draw()
     dibujarPregunta()
     dibujarToast()
     barrido()
+end
+
+-- Todo se dibuja en un lienzo de 640×480 y se estira a la pantalla real sin deformar (franjas negras si sobra):
+-- en una pantalla de 640×480 queda igual; en la R36H Pro Max (1024×768) llena la pantalla.
+function love.draw()
+    lienzoFinal = lienzoFinal or lg.newCanvas(W, H)
+    lg.setCanvas(lienzoFinal); lg.clear(lg.getBackgroundColor())
+    dibujarCuadro()
+    lg.setCanvas()
+    local ancho, alto = lg.getDimensions()
+    local k = math.min(ancho / W, alto / H)
+    lg.origin(); lg.setColor(1, 1, 1)
+    lg.draw(lienzoFinal, math.floor((ancho - W * k) / 2), math.floor((alto - H * k) / 2), 0, k, k)
 end
 
 -- Bucle a 30 cuadros por segundo: el tablero cambia una vez por segundo y las animaciones se ven igual de suaves;

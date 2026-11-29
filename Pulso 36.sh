@@ -40,6 +40,7 @@ export PULSO_CONF="$CONF/"
 export XDG_DATA_HOME="$CONF"          # LÖVE keeps the theme here (conf/love/pulso36)
 export SDL_GAMECONTROLLERCONFIG="$sdl_controllerconfig"
 export PULSO_SOLO_TECLADO=1
+export PULSO_PANTALLA_COMPLETA=1    # fill any screen size (e.g. 1024x768 on the R36H Pro Max)
 
 source "$LOVE_TXT"
 $GPTOKEYB "$LOVE_GPTK" -c "$GAMEDIR/juego/controles.gptk" &
