@@ -77,8 +77,14 @@ local TEMAS = {
         acento = {0.42, 0.93, 0.78}, oro = {0.98, 0.82, 0.45}, alerta = {1.00, 0.50, 0.48}, crema = {0.95, 0.95, 0.90},
         tenue = {0.56, 0.66, 0.82}, pulso = {1.00, 0.42, 0.50}, marca = {0.12, 0.22, 0.38},
     },
+    -- arcade: el tema de la familia 36 (los mismos valores en Mando 36, PartiDrive y Oráculo 36)
+    arcade = {
+        fondo = {0.043, 0.035, 0.098}, trama = {0.085, 0.070, 0.180}, panel = {0.070, 0.058, 0.150}, borde = {0.24, 0.20, 0.46},
+        acento = {0.30, 0.92, 1.00}, oro = {1.00, 0.83, 0.33}, alerta = {1.00, 0.33, 0.66}, crema = {0.93, 0.91, 1.00},
+        tenue = {0.56, 0.52, 0.82}, pulso = {1.00, 0.33, 0.66}, marca = {0.12, 0.10, 0.26},
+    },
 }
-local ORDEN_TEMAS = {"fosforo", "nube"}
+local ORDEN_TEMAS = {"fosforo", "nube", "arcade"}
 local tema = "fosforo"
 local C = TEMAS[tema]
 
