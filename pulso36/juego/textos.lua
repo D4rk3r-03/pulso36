@@ -34,7 +34,7 @@ M.en = {
     ["Listo."] = "Done.", ["No se pudo."] = "Could not do it.", ["Cerrado."] = "Closed.", ["No se pudo cerrar."] = "Could not close it.",
     ["No se pudo cambiar el modo."] = "Could not change the governor.",
     ["Sí"] = "Yes", ["No"] = "No", ["sí"] = "yes", ["no"] = "no",
-    ["Tema %s"] = "Theme: %s", ["fósforo"] = "phosphor", ["nube"] = "cloud",
+    ["Tema %s"] = "Theme: %s", ["fósforo"] = "phosphor", ["nube"] = "cloud", ["arcade"] = "arcade",
     -- aviso de batería baja
     ["Aviso de batería"] = "Battery warning",
     ["BATERÍA BAJA"] = "LOW BATTERY", ["BATERÍA CRÍTICA"] = "CRITICAL BATTERY", ["BATERÍA AGOTADA"] = "BATTERY EMPTY",

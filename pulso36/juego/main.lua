@@ -1989,7 +1989,7 @@ local function cambiarTema()
     guardarTema()
     transicion = 0.3
     sonar("abre")
-    avisar(T("Tema %s", tema == "fosforo" and T"fósforo" or T"nube"), C.acento, 1.5)
+    avisar(T("Tema %s", ({fosforo = T"fósforo", nube = T"nube", arcade = T"arcade"})[tema] or tema), C.acento, 1.5)
 end
 
 -- ── controles (en la consola, gptokeyb traduce el mando a teclas) ──
