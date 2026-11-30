@@ -14,6 +14,8 @@ B=""
 for p in /sys/class/power_supply/*; do [ "$(cat "$p/type" 2> /dev/null)" = Battery ] && { B=$p; break; }; done
 [ -n "$B" ] || { echo "pulso36-registro: no hay batería" >&2; exit 1; }
 leer() { cat "$1" 2> /dev/null; }
+# el porcentaje del kernel sale del uevent: «capacity» puede estar reemplazado (bateria36)
+capacidad() { local x; x=$(sed -n 's/^POWER_SUPPLY_CAPACITY=//p' "$B/uevent" 2> /dev/null); echo "${x:-$(leer "$B/capacity")}"; }
 cargador() { for p in /sys/class/power_supply/*; do [ "$(leer "$p/type")" != Battery ] && [ "$(leer "$p/online")" = 1 ] && { echo 1; return; }; done; echo 0; }
 declare -A antes
 
@@ -118,5 +120,5 @@ while true; do
   zr=$(awk '$1=="/dev/zram0"{printf "%d", $4/1024}' /proc/swaps)
   en_uso; p=$(printf "%s" "$EN_USO" | tr ',\n' '; ' | cut -c1-60)
   wifi; sensores
-  echo "$(date '+%F %T'),$(leer $B/status),$(leer $B/capacity),$v,$c,$(cargador),${brillo:-},$cpu,${zr:-0},${p:-},$WIFI,$RED_KB,$TEMP,$CPU_MHZ,$GPU_MHZ,$MEM" >> "$F"
+  echo "$(date '+%F %T'),$(leer $B/status),$(capacidad),$v,$c,$(cargador),${brillo:-},$cpu,${zr:-0},${p:-},$WIFI,$RED_KB,$TEMP,$CPU_MHZ,$GPU_MHZ,$MEM" >> "$F"
 done

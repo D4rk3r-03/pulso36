@@ -445,38 +445,50 @@ local function tiempos()
 end
 
 -- ── hilos: ayudante y acciones ──
+-- La orden escribe en un archivo en RAM y la app lo lee a medida que crece. Nada de io.popen en los hilos: LuaJIT hace
+-- fflush(NULL) antes de abrir cada uno y eso espera al que esté leyendo otro; con «du» midiendo una carpeta grande
+-- (40 s sin escribir nada) se congelaba toda la pantalla (2026-11-30).
 local HILO = [[
-local orden, nombre = ...
-local canal = love.thread.getChannel(nombre)
-local f = io.popen(orden .. " 2>&1; echo __FIN__$?")
-for l in f:lines() do canal:push(l) end
-f:close()
+local orden, salida = ...
+os.execute("{ " .. orden .. "; } > " .. salida .. " 2>&1; echo __FIN__$? >> " .. salida)
 ]]
 local tareas, nTarea = {}, 0
+local SALIDAS = "/dev/shm/pulso36-" .. os.time() .. "-" .. math.floor(love.timer.getTime() * 1e6) % 1000000 .. "-"
 local function correr(orden, alFin, alLinea, limite)
     nTarea = nTarea + 1
-    local nombre = "pulso-" .. nTarea
-    local t = {hilo = love.thread.newThread(HILO), canal = love.thread.getChannel(nombre), lineas = {}, alFin = alFin, alLinea = alLinea,
-               t0 = love.timer.getTime(), limite = limite or 120}
-    t.hilo:start(orden, nombre)
+    local salida = SALIDAS .. nTarea
+    local crear = io.open(salida, "w")
+    if crear then crear:close() else salida = os.tmpname() end
+    local t = {hilo = love.thread.newThread(HILO), salida = salida, f = io.open(salida, "r"), resto = "", lineas = {},
+               alFin = alFin, alLinea = alLinea, t0 = love.timer.getTime(), limite = limite or 120}
+    t.hilo:start(orden, citar(salida))
     tareas[#tareas + 1] = t
+end
+local function soltarTarea(t)
+    if t.f then t.f:close(); t.f = nil end
+    os.remove(t.salida)
 end
 local function atenderTareas()
     for i = #tareas, 1, -1 do
         local t = tareas[i]
-        local l = t.canal:pop()
-        while l do
+        if t.f then
+            t.f:seek("cur", 0)   -- quita la marca de fin de archivo: sigue leyendo lo que se haya agregado
+            t.resto = t.resto .. (t.f:read("*a") or "")
+        end
+        while true do
+            local l, sigue = t.resto:match("^([^\n]*)\n(.*)$")
+            if not l then break end
+            t.resto = sigue
             local resto, cod = l:match("^(.-)__FIN__(%d+)$")
             if resto and resto ~= "" then t.lineas[#t.lineas + 1] = resto; if t.alLinea then t.alLinea(resto) end end
-            if cod then table.remove(tareas, i); if t.alFin then t.alFin(tonumber(cod), t.lineas) end; break end
+            if cod then table.remove(tareas, i); soltarTarea(t); if t.alFin then t.alFin(tonumber(cod), t.lineas) end; break end
             t.lineas[#t.lineas + 1] = l
             if t.alLinea then t.alLinea(l) end
-            l = t.canal:pop()
         end
         if tareas[i] == t and love.timer.getTime() - t.t0 > t.limite then   -- red de seguridad: nunca esperar para siempre
-            table.remove(tareas, i)
+            table.remove(tareas, i); soltarTarea(t)
             if t.alFin then t.alFin(124, {"La orden tardó demasiado; revisa si se hizo."}) end
-        elseif tareas[i] == t and t.hilo:getError() then table.remove(tareas, i); if t.alFin then t.alFin(99, {t.hilo:getError()}) end end
+        elseif tareas[i] == t and t.hilo:getError() then table.remove(tareas, i); soltarTarea(t); if t.alFin then t.alFin(99, {t.hilo:getError()}) end end
     end
 end
 
@@ -494,6 +506,7 @@ local function preguntarAyudante(rapido)
         if cod == 124 then ayudanteCorriendo = false return end
         ayudanteCorriendo = false
         D.discos = {}
+        local partes, vistas = {}, {}
         local completo = false
         for _, l in ipairs(lineas) do if l == "COMPLETO=1" then completo = true end end
         if completo then D.registroServicio, D.zram.servicio = nil, nil end
@@ -504,6 +517,13 @@ local function preguntarAyudante(rapido)
             if k == "DISCO" then
                 local m, usado, total = v:match("^(.-)|(%d+)|(%d+)$")
                 if m then D.discos[m] = {usado = tonumber(usado) / 1048576, total = tonumber(total) / 1048576} end
+            elseif k == "PART" then   -- disco|tamaño del disco (KB)|ruta|usado|libre|total
+                local disco, tam, ruta, usado, libre, total = v:match("^(.-)|(%d+)|(.-)|(%d+)|(%d+)|(%d+)$")
+                if disco then
+                    local d = vistas[disco]
+                    if not d then d = {disco = disco, tam = tonumber(tam) / 1048576, partes = {}}; vistas[disco] = d; partes[#partes + 1] = d end
+                    d.partes[#d.partes + 1] = {ruta = ruta, usado = tonumber(usado) / 1048576, libre = tonumber(libre) / 1048576, total = tonumber(total) / 1048576}
+                end
             elseif k == "SSID" then r.ssid = decodificar(v):match("^%s*(.-)%s*$")
             elseif k == "FREQ" then r.freq = tonumber(v)
             elseif k == "ENLACE" then r.enlace = tonumber(v)
@@ -542,6 +562,8 @@ local function preguntarAyudante(rapido)
             r.igual = nil
         end
         D.red = r
+        table.sort(partes, function(a, b) return a.disco < b.disco end)
+        D.sd = partes
         -- una ZRam encendida que no es la nuestra la maneja otro: no se ofrece instalar otra encima
         if not completo then return end
         if D.zram.servicio == "no" and D.zram.activa then D.zram.servicio = "sistema" end
@@ -1016,6 +1038,9 @@ function armarBloques(filas)
         if estado == "Charging" or estado == "Full" then finCarga, filasDesde = t, {}
         elseif finCarga then filasDesde[#filasDesde + 1] = t; mvUltima = r.mv end
         if estado == "Discharging" then
+            -- subió 100 mV o más tras un hueco: se cargó con la consola apagada; es otra descarga
+            local u = actual and actual[#actual]
+            if u and t - u.t > 300 and r.mv - u.mv >= 100 then actual.cerrada = true; actual = nil end
             if not actual then actual = {}; bloques[#bloques + 1] = actual end
             actual[#actual + 1] = {t = t, mv = r.mv, pct = r.pct, ma = r.ma}
         else if actual then actual.cerrada = true end; actual = nil end
@@ -1659,70 +1684,161 @@ local function cargarOcupa()
     table.sort(o.lista, function(a, b) return a.gb > b.gb end)
     return o
 end
+-- Las SD: cada disco con sus particiones. La que tiene los juegos muestra sus carpetas; las demás, sus particiones.
+local function nombreParte(ruta)
+    if ruta == "/" then return T"Sistema" elseif ruta == "/boot" then return T"Arranque" elseif ruta == ROMS then return T"Juegos" end
+    return ruta:match("([^/]+)$") or ruta
+end
+local function tarjetas()
+    local r = {}
+    for _, d in ipairs(D.sd or {}) do
+        local sd = {partes = d.partes, tam = d.tam, libre = 0, total = 0, ranura = tonumber(d.disco:match("^mmcblk(%d+)$"))}
+        for _, p in ipairs(d.partes) do
+            sd.libre, sd.total = sd.libre + p.libre, sd.total + p.total
+            if p.ruta == "/" then sd.sistema = true elseif p.ruta == ROMS then sd.juegos = true end
+        end
+        sd.nombre = sd.sistema and sd.juegos and T"SD única" or sd.sistema and T"Sistema" or sd.juegos and T"Biblioteca" or T"Otra SD"
+        r[#r + 1] = sd
+    end
+    if #r == 0 and D.discos["/"] then   -- un ayudante sin PART: lo de siempre, en una sola tarjeta
+        local sd = {partes = {}, libre = 0, total = 0, sistema = true, juegos = true, nombre = T"SD única"}
+        for _, ruta in ipairs{"/boot", "/", ROMS} do
+            local d = D.discos[ruta]
+            if d then
+                sd.partes[#sd.partes + 1] = {ruta = ruta, usado = d.usado, libre = d.total - d.usado, total = d.total}
+                sd.libre, sd.total = sd.libre + d.total - d.usado, sd.total + d.total
+            end
+        end
+        r[1] = sd
+    end
+    local orden = {["/boot"] = 1, ["/"] = 2}
+    for _, sd in ipairs(r) do
+        sd.tam = sd.tam or sd.total
+        table.sort(sd.partes, function(a, b)
+            local x, y = orden[a.ruta] or 3, orden[b.ruta] or 3
+            if x ~= y then return x < y end
+            return a.ruta < b.ruta
+        end)
+    end
+    return r
+end
+local function elegida(lista)
+    local A = E.almacenamiento
+    if not A.sel then for i, sd in ipairs(lista) do if sd.juegos then A.sel = i end end end
+    if #lista > 0 then A.sel = limitar(A.sel or 1, 1, #lista) end   -- se puede sacar una SD con la app abierta
+    return lista[A.sel or 1]
+end
+local function tamano(gb) return gb >= 1 and coma(string.format("%.1f GB", gb)) or string.format("%d MB", gb * 1024 + 0.5) end
+local function iconoSD(x, y, elegido)
+    color(elegido and C.acento or C.tenue); lg.polygon("fill", x, y + 8, x + 8, y, x + 24, y, x + 24, y + 32, x, y + 32)
+    color(C.panel); for i = 0, 3 do px(x + 8 + i * 4, y + 3, 2, 8) end
+end
+local function nombreSistema()
+    local A = E.almacenamiento
+    if not A.distro then
+        local f = io.open(RAIZ .. "/usr/share/plymouth/themes/text.plymouth", "r")
+        local t = f and f:read("*a"):match("title=([^\n]*)") or ""
+        if f then f:close() end
+        local k = io.open(RAIZ .. "/proc/sys/kernel/osrelease", "r")
+        local v = k and (k:read("*l") or ""):match("^%d+%.%d+") or ""
+        if k then k:close() end
+        A.distro = (t:match("^%S+") or "") .. (v ~= "" and (t ~= "" and " " or "") .. v or "")
+    end
+    return A.distro
+end
 function E.almacenamiento.entrar() E.almacenamiento.ocupa = E.almacenamiento.ocupa or cargarOcupa() end
 function E.almacenamiento.dibujar()
     local A = E.almacenamiento
     cabecera(T"almacenamiento")
-    panel(16, 64, 608, 142, T"ESPACIO LIBRE")
-    local lista = {{ROMS, T"Juegos (SD)"}, {"/", T"Sistema"}, {"/boot", T"Arranque"}}
-    for i, l in ipairs(lista) do
-        local yy = 92 + (i - 1) * 36
-        lg.setFont(F.normal); color(C.crema); lg.print(l[2], 32, yy)
-        local d = D.discos[l[1]]
-        if d then
-            local fr = d.usado / d.total
-            barra(160, yy + 3, 250, 12, fr, nivel(fr))
-            local libre = d.total - d.usado
-            lg.setFont(F.chica); color(fr > 0.85 and C.alerta or C.tenue)
-            local txt = libre >= 1 and coma(string.format("%.1f GB", libre)) or string.format("%d MB", libre * 1024 + 0.5)
-            lg.printf(T("%s libres · %s %% usado", txt, math.floor(fr * 100 + 0.5)), 420, yy, 188, "right")
-        else puntos(160, yy + 6) end
+    local lista = tarjetas()
+    local sd = elegida(lista)
+    if not sd then puntos(300, 240); ayudas({{"B", T"Volver"}}) return end
+    local desde = math.max(0, A.sel - 3)
+    local n = math.min(3, #lista)
+    local ancho = (608 - (n - 1) * 8) / n
+    for i = 1, n do
+        local t, x, on = lista[desde + i], 16 + (i - 1) * (ancho + 8), desde + i == A.sel
+        panel(x, 64, ancho, 100, nil, on and #lista > 1); iconoSD(x + 14, 78, on)
+        lg.setFont(F.normal); color(on and C.oro or C.crema); lg.print(recortar(F.normal, t.nombre, ancho - 66), x + 52, 74)
+        local det = (t.ranura and T("ranura %d", t.ranura + 1) .. " · " or "") .. tamano(t.tam)
+        if t.sistema and nombreSistema() ~= "" then det = det .. " · " .. nombreSistema() end
+        lg.setFont(F.chica); color(C.tenue); lg.print(recortar(F.chica, det, ancho - 62), x + 52, 94)
+        local fr = 1 - t.libre / math.max(0.001, t.total)
+        barra(x + 14, 122, ancho - 28, 10, fr, nivel(fr)); color(fr > 0.85 and C.alerta or C.tenue)
+        lg.print(T("%s libres", tamano(t.libre)), x + 14, 138)
+        if n < 3 then lg.printf(T("%s %% usado", math.floor(fr * 100 + 0.5)), x + 14, 138, ancho - 28, "right") end
     end
-    panel(16, 216, 608, 226, T"QUÉ OCUPA LA SD")
-    local o = A.ocupa
-    if A.calculando and (not o or #o.lista == 0) then
-        puntos(32, 300)
-        lg.setFont(F.chica); color(C.tenue); lg.print(T"Empezando a medir las carpetas de la SD…", 60, 294)
-    elseif not o or #o.lista == 0 then
-        lg.setFont(F.chica); color(C.tenue)
-        lg.printf(T"A para medir cuánto ocupa cada sistema. Tarda unos 20 segundos y se guarda para la próxima vez.", 40, 300, 560, "center")
-    else
-        local mx = o.lista[1].gb
-        local vis = {}   -- las de 0 MB no se listan: van a «carpetas más»
-        for _, it in ipairs(o.lista) do if #vis < 14 and it.gb * 1024 >= 0.5 then vis[#vis + 1] = it end end
-        for k = 1, #vis do
-            local it = vis[k]
-            local cx = k <= 7 and 32 or 326
-            local yy = 244 + ((k - 1) % 7) * 24
+    local np = math.min(4, #sd.partes)
+    panel(16, 174, 608, 36 + np * 24, T"PARTICIONES")
+    for i = 1, np do
+        local p, yy = sd.partes[i], 202 + (i - 1) * 24
+        local fr = 1 - p.libre / math.max(0.001, p.total)
+        lg.setFont(F.chica); color(C.crema); lg.print(recortar(F.chica, nombreParte(p.ruta), 150), 32, yy)
+        barra(190, yy + 4, 230, 10, fr, nivel(fr)); color(fr > 0.85 and C.alerta or C.tenue)
+        lg.printf(T("%s libres de %s", tamano(p.libre), tamano(p.total)), 420, yy, 188, "right")
+    end
+    local y0 = 218 + np * 24
+    panel(16, y0, 608, 442 - y0, T"QUÉ OCUPA" .. " · " .. sd.nombre)
+    local yf, filas = y0 + 30, math.max(1, math.floor((442 - y0 - 56) / 24))
+    local function carpetas(items, max)
+        local porCol = math.min(filas, math.max(3, math.ceil(math.min(#items, max) / 2)))
+        for k = 1, math.min(#items, max, porCol * 2) do
+            local it = items[k]
+            local cx, yy = k <= porCol and 32 or 326, yf + ((k - 1) % porCol) * 24
             lg.setFont(F.chica); color(k <= 3 and C.crema or C.tenue)
             lg.print(recortar(F.chica, it.nombre, 128), cx, yy)
-            barra(cx + 132, yy + 5, 70, 8, it.gb / mx, k <= 3 and C.oro or C.acento)
-            color(k <= 3 and C.oro or C.tenue)
-            lg.printf(it.gb >= 1 and coma(string.format("%.1f GB", it.gb)) or string.format("%d MB", it.gb * 1024 + 0.5), cx + 204, yy, 74, "right")
-        end
-        local resto, total = 0, 0
-        for _, it in ipairs(o.lista) do total = total + it.gb end
-        for _, it in ipairs(vis) do resto = resto - it.gb end
-        resto = math.max(0, resto + total)
-        local mas = #o.lista - #vis
-        lg.setFont(F.chica); color(C.tenue)
-        if A.calculando then
-            local fr = A.total and A.hechas / math.max(1, A.total) or 0
-            lg.print(T("Midiendo: %s de %s carpetas", A.hechas, A.total or "?"), 32, 418)
-            barra(260, 422, 348, 10, fr, C.oro)
-        else
-            local viejo = o.epoca and os.time() - o.epoca > 86400
-            local fecha = T("medido %s", o.epoca and fechaCorta(o.epoca) or o.fecha or "?") .. (viejo and T" (viejo · A para medir)" or "")
-            color(viejo and C.oro or C.tenue); lg.print(fecha, 32, 418)
-            color(C.tenue)
-            if mas > 0 then lg.printf(T("%s carpetas más: %s", mas, resto * 1024 >= 0.5 and (resto >= 1 and coma(string.format("%.1f GB", resto)) or string.format("%d MB", resto * 1024 + 0.5)) or T"vacías"), 32, 418, 576, "right") end
+            barra(cx + 132, yy + 5, 70, 8, it.gb / math.max(0.001, items[1].gb), k <= 3 and C.oro or C.acento)
+            color(k <= 3 and C.oro or C.tenue); lg.printf(tamano(it.gb), cx + 204, yy, 74, "right")
         end
     end
-    ayudas({{"A", (o and #o.lista > 0) and T"Volver a medir" or T"Medir"}, {"B", T"Volver"}})
+    local teclas = {}
+    if sd.juegos then teclas[1] = {"A", A.calculando and T"midiendo…" or A.ocupa and T"Volver a medir" or T"Medir"} end
+    if #lista > 1 then teclas[#teclas + 1] = {"L R", T"Elegir SD"} end
+    teclas[#teclas + 1] = {"B", T"Volver"}
+    if not sd.juegos then
+        local it = {}
+        for _, p in ipairs(sd.partes) do it[#it + 1] = {nombre = nombreParte(p.ruta), gb = p.usado} end
+        table.sort(it, function(a, b) return a.gb > b.gb end)
+        carpetas(it, 8); ayudas(teclas)
+        return
+    end
+    local o = A.ocupa
+    if A.calculando and (not o or #o.lista == 0) then
+        puntos(32, yf + 30)
+        lg.setFont(F.chica); color(C.tenue); lg.print(T"Empezando a medir las carpetas de la SD…", 60, yf + 24)
+    elseif not o or #o.lista == 0 then
+        lg.setFont(F.chica); color(C.tenue)
+        lg.printf(T"A para medir cuánto ocupa cada sistema. Puede tardar más de un minuto y se guarda para la próxima vez.", 40, yf + 30, 560, "center")
+    else
+        local vis, resto = {}, 0   -- las de 0 MB no se listan: van a «carpetas más»
+        local caben = filas * 2
+        for _, it in ipairs(o.lista) do
+            if #vis < caben and it.gb * 1024 >= 0.5 then vis[#vis + 1] = it else resto = resto + it.gb end
+        end
+        carpetas(vis, caben)
+        lg.setFont(F.chica)
+        if A.calculando then
+            color(C.tenue)
+            lg.print(T("Midiendo: %s de %s carpetas", A.hechas, A.total or "?"), 32, 418)
+            barra(260, 422, 348, 10, A.total and A.hechas / math.max(1, A.total) or 0, C.oro)
+        else
+            local viejo = o.epoca and os.time() - o.epoca > 86400
+            color(viejo and C.oro or C.tenue)
+            lg.print(T("medido %s", o.epoca and fechaCorta(o.epoca) or o.fecha or "?") .. (viejo and T" (viejo · A para medir)" or ""), 32, 418)
+            local mas = #o.lista - #vis
+            color(C.tenue)
+            if mas > 0 then lg.printf(T("%s carpetas más: %s", mas, resto * 1024 >= 0.5 and tamano(resto) or T"vacías"), 32, 418, 576, "right") end
+        end
+    end
+    ayudas(teclas)
 end
 function E.almacenamiento.boton(b)
     local A = E.almacenamiento
-    if b == "a" and not A.calculando then
+    local lista = tarjetas()
+    local sd = elegida(lista)
+    if (b == "l" or b == "r" or b == "izq" or b == "der") and sd and #lista > 1 then
+        A.sel = limitar(A.sel + ((b == "l" or b == "izq") and -1 or 1), 1, #lista); sonar("tic")
+    elseif b == "a" and sd and sd.juegos and not A.calculando then
         A.calculando, A.hechas, A.total, A.medidas = true, 0, nil, {}
         A.ocupa = {fecha = T"midiendo…", lista = {}}
         correr(ACCIONES .. " ocupa", function(cod)
@@ -1744,7 +1860,7 @@ function E.almacenamiento.boton(b)
                 lista[#lista + 1] = {nombre = CARPETAS[c] or c, gb = tonumber(kb) / 1048576}
                 table.sort(lista, function(a, b) return a.gb > b.gb end)
             end
-        end, 300)
+        end, 600)
     elseif b == "b" then sonar("cierra"); ir("tablero") end
 end
 

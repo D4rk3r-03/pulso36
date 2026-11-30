@@ -7,6 +7,12 @@ R="${PULSO_ROMS:-/roms}"; R="${R%/}"; R="${R:-/}"   # sin barra final, como la b
 for d in / "$R" /boot; do   # con la ruta pedida (no el punto de montaje), como la busca la app
   df -Pk "$d" 2> /dev/null | awk -v d="$d" 'NR>1{print "DISCO="d"|"$3"|"$2}'
 done
+# cada partición montada, con el disco (SD) en que está y su tamaño; un montaje repetido (bind) no se cuenta dos veces
+df -Pk 2> /dev/null | awk '$1 ~ /^\/dev\/(mmcblk|sd|nvme)/ && !visto[$1]++ {
+  d = $1; sub(/^\/dev\//, "", d)
+  if (d ~ /^(mmcblk|nvme)/) sub(/p[0-9]+$/, "", d); else sub(/[0-9]+$/, "", d)
+  if (!(d in tam)) { tam[d] = 0; f = "/sys/block/" d "/size"; if ((getline x < f) > 0) tam[d] = int(x / 2); close(f) }
+  print "PART=" d "|" tam[d] "|" $6 "|" $3 "|" $4 "|" $2 }'
 # Wifi: la primera interfaz inalámbrica (wlan0 casi siempre). Los datos del enlace con iw (ArkOS) o, si no está
 # (dArkOS), con nmcli sin volver a buscar redes
 W=""

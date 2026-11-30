@@ -182,7 +182,12 @@ M.en = {
     -- almacenamiento
     ["Herramientas"] = "Tools", ["Temas"] = "Themes", ["Respaldos"] = "Backups", ["Videos"] = "Videos", ["Películas"] = "Movies",
     ["Música de fondo"] = "Background music", ["Pantallas de carga"] = "Loading screens",
-    ["almacenamiento"] = "storage", ["ESPACIO LIBRE"] = "FREE SPACE", ["Arranque"] = "Boot",
+    ["almacenamiento"] = "storage", ["SD única"] = "Single SD", ["Biblioteca"] = "Library", ["Otra SD"] = "Other SD", ["Juegos"] = "Games",
+    ["ranura %d"] = "slot %d", ["%s libres"] = "%s free", ["%s %% usado"] = "%s %% used",
+    ["%s libres de %s"] = "%s free of %s", ["PARTICIONES"] = "PARTITIONS", ["QUÉ OCUPA"] = "WHAT FILLS IT", ["Elegir SD"] = "Choose SD",
+    ["A para medir cuánto ocupa cada sistema. Puede tardar más de un minuto y se guarda para la próxima vez."] =
+        "A to measure how much each system takes. It can take over a minute and is saved for next time.",
+    ["ESPACIO LIBRE"] = "FREE SPACE", ["Arranque"] = "Boot",
     ["%s libres · %s %% usado"] = "%s free · %s %% used", ["QUÉ OCUPA LA SD"] = "WHAT FILLS THE SD",
     ["Empezando a medir las carpetas de la SD…"] = "Starting to measure the SD folders…",
     ["A para medir cuánto ocupa cada sistema. Tarda unos 20 segundos y se guarda para la próxima vez."] =

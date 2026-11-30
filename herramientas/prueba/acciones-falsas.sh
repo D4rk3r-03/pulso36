@@ -9,6 +9,6 @@ case "$1" in
   banda) sleep 0.8; echo "«MiWifi»: banda $2" ;;
   cerrar) sleep 1; echo "Cerrado: $3" ;;
   energia) sleep 0.5; echo "Energía: $2" ;;
-  ocupa) echo "TOTAL=$(wc -l < "$(dirname "$0")/du.txt")"; while read -r l; do echo "$l"; sleep 0.03; done < "$(dirname "$0")/du.txt" ;;
+  ocupa) [ -n "$PULSO_LENTO" ] && sleep "$PULSO_LENTO"; echo "TOTAL=$(wc -l < "$(dirname "$0")/du.txt")"; while read -r l; do echo "$l"; sleep 0.03; done < "$(dirname "$0")/du.txt" ;;
   *) exit 2 ;;
 esac
