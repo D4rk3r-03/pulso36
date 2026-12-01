@@ -106,7 +106,7 @@ echo encendida > "$SESION"
 trap 'echo apagada > "$SESION"; exit 0' TERM INT
 
 en_uso; wifi   # primera vuelta: solo la foto de referencia
-CABECERA="fecha,estado,porcentaje,voltaje_mV,corriente_mA,cargador,brillo,carga_cpu,zram_MB,proceso,wifi,red_KB,temp_C,cpu_MHz,gpu_MHz,mem_disp_MB"
+CABECERA="fecha,estado,porcentaje,voltaje_mV,corriente_mA,cargador,brillo,carga_cpu,zram_MB,proceso,wifi,red_KB,temp_C,cpu_MHz,gpu_MHz,mem_disp_MB,pct_sistema"
 while true; do
   sleep 60 & wait $!   # con «wait» la señal de apagado se atiende enseguida
   F="$DIR/registro-$(date +%Y-%m).csv"
@@ -120,5 +120,5 @@ while true; do
   zr=$(awk '$1=="/dev/zram0"{printf "%d", $4/1024}' /proc/swaps)
   en_uso; p=$(printf "%s" "$EN_USO" | tr ',\n' '; ' | cut -c1-60)
   wifi; sensores
-  echo "$(date '+%F %T'),$(leer $B/status),$(capacidad),$v,$c,$(cargador),${brillo:-},$cpu,${zr:-0},${p:-},$WIFI,$RED_KB,$TEMP,$CPU_MHZ,$GPU_MHZ,$MEM" >> "$F"
+  echo "$(date '+%F %T'),$(leer $B/status),$(capacidad),$v,$c,$(cargador),${brillo:-},$cpu,${zr:-0},${p:-},$WIFI,$RED_KB,$TEMP,$CPU_MHZ,$GPU_MHZ,$MEM,$(leer "$B/capacity")" >> "$F"
 done

@@ -426,6 +426,12 @@ local function actualizarBateria()
     elseif not D.pct then
         D.pct = D.pctMedidor
     end
+    -- con bateria36 (el medidor del sistema ya es este mismo cálculo, sin el efecto de la corriente) hay un solo porcentaje
+    local b36 = tonumber((leer("/run/bateria36/capacity") or ""):match("%d+"))
+    if b36 then
+        D.pct = b36
+        if D.que == "quedan" then D.min = b36 / 100 * (perfil and perfil.total or CAPACIDAD) / -prom * 60 end
+    end
 end
 local function estimar() return D.que, D.min, D.por end
 local function textoQue(que, min) return que == "quedan" and T("quedan %s", duracion(min)) or T("llena en %s", duracion(min)) end
