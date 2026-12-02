@@ -551,6 +551,7 @@ local function preguntarAyudante(rapido)
             elseif k == "WIFI_IGUAL" then r.igual = true
             elseif k == "BANDA" then r.banda = v
             elseif k == "SSH_SERVICIO" then D.hayssh = v == "1"
+            elseif k == "SSH_ARRANQUE" then D.sshArranque = v == "1"
             elseif k == "SUDO" then
                 D.sudo = v == "1"
                 if not D.sudo and not D.avisoSudo then
@@ -1875,6 +1876,8 @@ E.red = {pasos = nil}
 local OPCIONES_RED = {
     {T"Encender SSH", "servicios ssh", {T"¿Encender SSH?",
         T"Cualquiera en esta red podrá intentar entrar con el usuario y la clave de la consola. Si nunca la cambiaste (en ArkOS es ark/ark), cámbiala antes. Se apaga al reiniciar."}},
+    {T"SSH al arrancar", "servicios arranque", {T"¿Encender SSH al arrancar?",
+        T"Quedará encendido siempre, en cualquier red, también tras reiniciar. Samba y FileBrowser siguen apagados. Lo más seguro es entrar solo con llave; si no, cambia la clave de ark (en ArkOS es ark/ark)."}},
     {T"Apagar servicios remotos", "servicios apagar", {T"¿Apagar los servicios remotos?",
         T"Apaga SSH, Samba y FileBrowser. Si estás conectado desde otro equipo, se corta la conexión."}},
     {T"Wifi solo en 2,4 GHz", "banda 24", {T"¿Fijar esta red a 2,4 GHz?",
@@ -1931,6 +1934,10 @@ function E.red.dibujar()
         lg.setFont(el and F.normal or F.chica); color(el and C.crema or C.tenue, hecho and not el and 0.75 or 1)
         local txt = (i == 1 and hecho) and T"SSH encendido" or o[1]
         lg.print(txt, 360, yy)
+        if i == 2 then   -- interruptor: muestra el estado a la derecha
+            local on = D.sshArranque
+            color(on and C.acento or C.tenue); lg.printf(on and T"SÍ" or T"NO", 342, yy, 262, "right")
+        end
         if hecho then sello(366 + (el and F.normal or F.chica):getWidth(txt), yy + 4, C.acento) end
     end
     if R.trabajando then puntos(590, 72) end
@@ -1964,8 +1971,8 @@ end
 function E.red.vigente(i)   -- la opción i ya está en efecto (no hace falta elegirla)
     local sv, banda = D.servicios, D.red.banda
     if i == 1 then return sv and sv.ssh or false end
-    if i == 3 then return banda == "bg" end
-    if i == 4 then return banda ~= nil and banda ~= "bg" end   -- sin dato (nil) no se marca
+    if i == 4 then return banda == "bg" end
+    if i == 5 then return banda ~= nil and banda ~= "bg" end   -- sin dato (nil) no se marca
     return false
 end
 function E.red.entrar() E.red.foco, E.red.sel = "servicios", E.red.sel or 1 end
@@ -1985,7 +1992,8 @@ function E.red.boton(b)
                 if cod == 0 then sonar("listo"); avisar(T(l[#l] or "Listo."), C.acento, 4) else sonar("error"); avisar(T(l[#l] or "No se pudo."), C.alerta, 5) end
             end)
         end
-        if o[3] then preguntar(o[3][1], o[3][2], hacer) else hacer() end
+        -- «SSH al arrancar» solo pregunta al encenderlo; apagarlo es seguro
+        if o[3] and not (R.sel == 2 and D.sshArranque) then preguntar(o[3][1], o[3][2], hacer) else hacer() end
     elseif b == "b" then sonar("cierra"); ir("tablero") end
 end
 

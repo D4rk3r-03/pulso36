@@ -2,7 +2,7 @@
 # Pulso 36: todo lo que cambia algo del sistema. La app lo llama y muestra la última línea que imprime.
 #   modo <governor>                       zram on|off|tam <MB>|instalar|desinstalar
 #   registro on|off|instalar <dir>|desinstalar
-#   internet                              servicios ssh|apagar
+#   internet                              servicios ssh|arranque|apagar
 #   banda 24|auto                         cerrar <pid> <nombre>
 #   energia menu|reiniciar|apagar|vigilar|cancelar                        ocupa
 # Códigos de salida: 0 bien · 1 falló · 2 orden no válida · 3 falta el servicio · 77 sin permisos de administrador
@@ -127,6 +127,17 @@ case "$1" in
         ip route | grep -q '^default' || { echo "No hay red: conéctate primero al Wifi"; exit 1; }
         priv systemctl start ssh.service || exit 1
         echo "SSH encendido (se apaga al reiniciar)" ;;
+      arranque)   # interruptor: SSH se enciende solo al arrancar (solo SSH; Samba y FileBrowser no)
+        existe ssh.service || { echo "Este sistema no tiene SSH"; exit 3; }
+        if systemctl is-enabled ssh.service 2> /dev/null | grep -qx enabled; then
+          priv systemctl disable ssh.service > /dev/null 2>&1 || exit 1
+          echo "SSH al arrancar: no"
+        else
+          priv systemctl enable ssh.service > /dev/null 2>&1 || exit 1
+          ip route | grep -q '^default' && priv systemctl start ssh.service 2> /dev/null
+          if priv sshd -T 2> /dev/null | grep -qx "passwordauthentication no"; then echo "SSH al arrancar: sí"
+          else echo "SSH al arrancar: sí (ojo: también entra con clave)"; fi
+        fi ;;
       apagar)
         priv systemctl stop ssh.service smbd nmbd 2> /dev/null
         priv pkill -x filebrowser 2> /dev/null

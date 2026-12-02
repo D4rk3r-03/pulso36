@@ -40,6 +40,7 @@ ip route 2> /dev/null | awk '/^default/{print "ROUTER="$3; exit}'
 { read -r ssh; read -r smb; read -r reg; read -r regv; read -r vig; } < <(systemctl is-active ssh smbd pulso36-registro bateria-registro pulso36-apagar-al-cargar 2> /dev/null)
 pgrep -x filebrowser > /dev/null && f=1 || f=0
 echo "SERVICIOS=$([ "$ssh" = active ] && echo 1 || echo 0)$([ "$smb" = active ] && echo 1 || echo 0)$f"
+systemctl is-enabled ssh 2> /dev/null | grep -qx enabled && echo "SSH_ARRANQUE=1" || echo "SSH_ARRANQUE=0"
 { [ "$reg" = active ] || [ "$regv" = active ]; } && echo "REGISTRO=1" || echo "REGISTRO=0"
 [ "$vig" = active ] && echo "VIGILA=1" || echo "VIGILA=0"
 [ "$1" = rapido ] && exit 0
