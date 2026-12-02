@@ -69,7 +69,7 @@ del menú (ver «Ajustes» para fijarlo).
 | **Procesador** | Frecuencia y uso de cada núcleo, temperatura, GPU | Elegir el modo: Ahorro, Normal o Máximo (se recuerda al abrir); la GPU y la memoria lo siguen |
 | **Memoria** | RAM en uso y ZRam (memoria comprimida) | Instalar, encender, cambiar de tamaño o quitar la ZRam |
 | **Almacenamiento** | Espacio libre y qué ocupa cada carpeta de la SD | Volver a medir |
-| **Red** | Wifi, señal, IP, tráfico en vivo (subida y bajada), prueba de internet paso a paso | Encender SSH, apagar los servicios remotos, fijar la red actual a 2,4 GHz o dejarla en automático |
+| **Red** | Wifi, señal, IP, tráfico en vivo (subida y bajada), prueba de internet paso a paso | Encender SSH (ahora o siempre al arrancar), apagar los servicios remotos, fijar la red actual a 2,4 GHz o dejarla en automático |
 | **Procesos** | Lo que más consume ahora | Cerrar un programa trabado |
 | **Energía** (START) | — | Apagar sola al terminar de cargar, reiniciar el menú, reiniciar o apagar la consola |
 
@@ -135,6 +135,7 @@ dArkOS no pide contraseña). Si la consola no lo permite, Pulso 36 lo avisa y so
 | Instalar el registro de batería | Agrega `pulso36-registro` en `/usr/local/bin` y `/etc/systemd/system` | Sí | **X** en Batería |
 | Instalar la ZRam | Agrega `pulso36-zram` en `/usr/local/bin`, `/etc/systemd/system` y `/etc/default` | Sí | **X** en Memoria |
 | Encender SSH | Enciende el servicio SSH | No | Apagar servicios remotos, o reiniciar |
+| SSH al arrancar | Habilita el servicio SSH (`systemctl enable ssh`); Samba y FileBrowser no | Sí | La misma opción (pasa a NO) |
 | Apagar servicios remotos | Apaga SSH, Samba y FileBrowser | No | — |
 | Wifi solo en 2,4 GHz | La banda de la red conectada | Sí | Wifi en automático |
 | Cerrar programa | Cierra ese programa (solo del usuario, nunca del sistema) | No | Volver a abrirlo |
@@ -146,7 +147,9 @@ Si la consola ya trae su propia ZRam (dArkOS, por ejemplo), Pulso 36 solo la mue
 ## Seguridad
 
 - **SSH:** al encenderlo, cualquiera en la misma red puede intentar entrar. Si nunca cambiaste la clave (en ArkOS es
-  `ark`/`ark`), cámbiala antes con `passwd`.
+  `ark`/`ark`), cámbiala antes con `passwd`. Con «SSH al arrancar» queda encendido en cualquier red a la que te conectes:
+  lo más seguro es entrar solo con llave (`PasswordAuthentication no` en `/etc/ssh/sshd_config`); Pulso 36 avisa si
+  la entrada con clave sigue activa.
 - **Samba y FileBrowser** (los que trae el sistema) abren la tarjeta sin clave. Mientras estén encendidos, alguien en
   tu red puede cambiar cualquier port, también este. Enciéndelos solo cuando los uses; Pulso 36 los apaga con
   «Apagar servicios remotos».

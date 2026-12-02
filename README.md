@@ -69,7 +69,7 @@ The app is in English or Spanish: it follows the menu language (see "Settings" t
 | **CPU** | Frequency and load per core, temperature, GPU | Pick a governor: Saver, Normal or Maximum (restored on launch); GPU and memory follow it |
 | **Memory** | RAM in use and ZRam (compressed swap) | Install, turn on/off, resize or remove ZRam |
 | **Storage** | Free space and what each SD folder takes | Measure again |
-| **Network** | Wi-Fi, signal, IP, live traffic (up/down), step-by-step internet test | Turn on SSH, turn off remote services, lock the current network to 2.4 GHz or set it back to automatic |
+| **Network** | Wi-Fi, signal, IP, live traffic (up/down), step-by-step internet test | Turn on SSH (now or always at startup), turn off remote services, lock the current network to 2.4 GHz or set it back to automatic |
 | **Processes** | What uses the most right now | Close a stuck program |
 | **Power** (START) | — | Power off when charging finishes, restart the menu, reboot or power off |
 
@@ -135,6 +135,7 @@ ArkOS and dArkOS). If the console does not allow it, Pulso 36 says so and only s
 | Install the battery log | Adds `pulso36-registro` to `/usr/local/bin` and `/etc/systemd/system` | Yes | **X** on Battery |
 | Install ZRam | Adds `pulso36-zram` to `/usr/local/bin`, `/etc/systemd/system` and `/etc/default` | Yes | **X** on Memory |
 | Turn on SSH | Starts the SSH service | No | Turn off remote services, or reboot |
+| SSH at startup | Enables the SSH service (`systemctl enable ssh`); not Samba or FileBrowser | Yes | The same option (back to NO) |
 | Turn off remote services | Stops SSH, Samba and FileBrowser | No | — |
 | Wi-Fi 2.4 GHz only | The band of the connected network | Yes | Wi-Fi automatic |
 | Close program | Closes that program (user programs only, never system ones) | No | Open it again |
@@ -146,7 +147,8 @@ If the console already has its own ZRam (dArkOS, for example), Pulso 36 only sho
 ## Security
 
 - **SSH:** once it is on, anyone on the same network can try to log in. If you never changed the password (on ArkOS it
-  is `ark`/`ark`), change it first with `passwd`.
+  is `ark`/`ark`), change it first with `passwd`. With "SSH at startup" it stays on in every network you join: key-only
+  login is safest (`PasswordAuthentication no` in `/etc/ssh/sshd_config`); Pulso 36 warns if password login is still on.
 - **Samba and FileBrowser** (the system ones) expose the card without a password. While they are on, someone on your
   network can modify any port, this one included. Turn them on only while you use them; Pulso 36 turns them off with
   "Turn off remote services".
