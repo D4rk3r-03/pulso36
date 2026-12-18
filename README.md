@@ -6,7 +6,7 @@ A pixel-art system monitor for handhelds running **ArkOS** or **dArkOS** on the 
 and similar). It shows battery, CPU, memory, storage, network and running programs live, and offers a few quick
 settings without leaving to the menu.
 
-The app is in English or Spanish: it follows the menu language (see "Settings" to set it).
+The app is in English, Spanish or Italian: it follows the menu language (see "Settings" to set it).
 
 <p align="center">
   <img src="docs/en-tablero.png" width="75%" alt="Dashboard (cloud theme)">
@@ -161,7 +161,7 @@ Optional: `ports/pulso36/conf/ajustes.txt`, one `key=value` per line (it is read
 |---|---|---|
 | `mah` | Your battery's real capacity in mAh | What the system reports, or 3000 |
 | `registro` | Battery log folder | `ports/pulso36/conf/registro/` |
-| `idioma` | Language: `en` or `es` | The menu's (EmulationStation); otherwise the system's; otherwise English |
+| `idioma` | Language: `en`, `es` or `it` | The menu's (EmulationStation); otherwise the system's; otherwise English |
 
 `conf/` also holds the chosen theme, the CPU governor and the log (`log.txt`).
 

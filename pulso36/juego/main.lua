@@ -96,11 +96,11 @@ local function limitar(x, a, b) return math.max(a, math.min(b, x)) end
 local function mezcla(a, b, t) t = limitar(t, 0, 1); return {a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t} end
 local function suave(a, b, vel, dt) return b + (a - b) * math.exp(-vel * dt) end
 local function salida(p) return 1 - (1 - p) ^ 3 end
-local function coma(s) return textos.idioma == "es" and (tostring(s):gsub("%.", ",")) or tostring(s) end   -- coma decimal solo en español
+local function coma(s) return (textos.idioma == "es" or textos.idioma == "it") and (tostring(s):gsub("%.", ",")) or tostring(s) end   -- coma decimal en español e italiano
 -- fecha corta: «21/11 13:17» en español; en inglés «Nov 21 13:17» (día/mes confunde en Estados Unidos)
 local MESES_EN = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"}
 local function fechaCorta(t)
-    if textos.idioma == "es" then return os.date("%d/%m %H:%M", t) end
+    if textos.idioma == "es" or textos.idioma == "it" then return os.date("%d/%m %H:%M", t) end
     local d = os.date("*t", t)
     return string.format("%s %d %02d:%02d", MESES_EN[d.month], d.day, d.hour, d.min)
 end
