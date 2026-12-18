@@ -10,7 +10,7 @@ local M = {idioma = "es"}
 -- ~/.emulationstation/es_settings.cfg solo si se cambió; por defecto es inglés) → el del sistema (LANG…) → inglés.
 local function cual(v)
     v = tostring(v or ""):lower()
-    if v:match("^es") then return "es" elseif v:match("^en") then return "en" end
+    if v:match("^es") then return "es" elseif v:match("^en") then return "en" elseif v:match("^it") then return "it" end
 end
 function M.elegir(ajuste)
     local i = cual(os.getenv("PULSO_IDIOMA")) or cual(ajuste)
@@ -24,6 +24,11 @@ function M.elegir(ajuste)
     for _, v in ipairs({"LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"}) do i = i or cual(os.getenv(v)) end
     M.idioma = i or "en"
     M.cache = {}
+    -- los idiomas que no son es/en viven en su propio archivo (textos_<código>.lua) y solo se leen si se eligen
+    if M.idioma ~= "es" and M.idioma ~= "en" and not M[M.idioma] then
+        local ok, r = pcall(require, "textos_" .. M.idioma)
+        if ok and type(r) == "table" then M[M.idioma] = r.tabla; M.patrones[M.idioma] = r.patrones end
+    end
     return M.idioma
 end
 
