@@ -70,7 +70,7 @@ The app is in English or Spanish: it follows the menu language (see "Settings" t
 | **Memory** | RAM in use and ZRam (compressed swap) | Install, turn on/off, resize or remove ZRam |
 | **Storage** | Free space and what each SD folder takes | Measure again |
 | **Network** | Wi-Fi, signal, IP, live traffic (up/down), step-by-step internet test | Turn on SSH (now or always at startup), turn off remote services, lock the current network to 2.4 GHz or set it back to automatic |
-| **Processes** | What uses the most right now | Close a stuck program |
+| **Processes** | Every running program, sortable by name, CPU or memory (X) | Close a stuck program |
 | **Power** (START) | — | Power off when charging finishes, restart the menu, reboot or power off |
 
 **Y** switches the theme (green phosphor or cloud).
