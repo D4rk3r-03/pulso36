@@ -592,7 +592,7 @@ local NOMBRES_PROC = {emulationstatio = T"Menú (EmulationStation)", retroarch =
     ["sshd-session"] = T"SSH (conexión abierta)",
     checknswitchfor = T"Audio USB (dArkOS)"}   -- checknswitchforusbdac.sh: el sistema corta el nombre a 15 letras
 local NOMBRES_SCRIPT = {["aviso-bateria.py"] = T"Aviso de batería"}   -- scripts en Python o bash, por su archivo
-local PR = {antes = {}, lista = nil, total = 0, leyendo = false, tAntes = nil}
+local PR = {antes = {}, lista = nil, total = 0, leyendo = false, tAntes = nil, orden = "cpu", info = {}}   -- orden: cpu | ram | nombre
 local function basename(r) return (r:match("([^/]+)$") or r) end
 local function nombreProceso(pid, comm)
     local cmd = (leer("/proc/" .. pid .. "/cmdline") or ""):gsub("%z+$", "")
@@ -615,6 +615,35 @@ local function nombreProceso(pid, comm)
     end
     return NOMBRES_PROC[comm] or comm
 end
+-- nombre legible y «protegido» de un proceso: se calcula solo cuando se necesita y se recuerda por pid
+local function completar(q)
+    if q.nombre then return q end
+    local c = PR.info[q.pid]
+    if not c or c.comm ~= q.comm then
+        local st = leer("/proc/" .. q.pid .. "/status") or ""
+        local uid = tonumber(st:match("Uid:%s+(%d+)")) or 0
+        c = {comm = q.comm, nombre = nombreProceso(q.pid, q.comm),
+             protegido = PROTEGIDOS[q.comm] or q.comm:match("^love") ~= nil or uid < 1000 or q.pid == 1}
+        PR.info[q.pid] = c
+    end
+    q.nombre, q.protegido = c.nombre, c.protegido
+    return q
+end
+-- orden de la lista: por procesador (el que sube y baja), por memoria o por nombre (estos dos no se mueven solos)
+local function ordenarProcesos(lista)
+    if PR.orden == "ram" then
+        table.sort(lista, function(a, b) if math.abs(a.ram - b.ram) > 0.5 then return a.ram > b.ram end return a.pid < b.pid end)
+    elseif PR.orden == "nombre" then
+        for _, q in ipairs(lista) do completar(q) end
+        table.sort(lista, function(a, b)
+            local x, y = a.nombre:lower(), b.nombre:lower()
+            if x ~= y then return x < y end
+            return a.pid < b.pid
+        end)
+    else
+        table.sort(lista, function(a, b) if math.abs(a.cpu - b.cpu) > 0.05 then return a.cpu > b.cpu end return a.ram > b.ram end)
+    end
+end
 local function procesarProcesos(lineas)
     local ahora = love.timer.getTime()
     local dt = PR.tAntes and (ahora - PR.tAntes) or nil
@@ -634,15 +663,8 @@ local function procesarProcesos(lineas)
             end
         end
     end
-    table.sort(lista, function(a, b) if math.abs(a.cpu - b.cpu) > 0.05 then return a.cpu > b.cpu end return a.ram > b.ram end)
-    for k, q in ipairs(lista) do
-        if k <= 14 then
-            q.nombre = nombreProceso(q.pid, q.comm)
-            local st = leer("/proc/" .. q.pid .. "/status") or ""
-            local uid = tonumber(st:match("Uid:%s+(%d+)")) or 0
-            q.protegido = PROTEGIDOS[q.comm] or q.comm:match("^love") ~= nil or uid < 1000 or q.pid == 1
-        end
-    end
+    for pid in pairs(PR.info) do if nuevos[tostring(pid)] == nil then PR.info[pid] = nil end end   -- olvida los que ya no están
+    ordenarProcesos(lista)
     PR.antes, PR.tAntes, PR.total = nuevos, ahora, #lista
     if dt then PR.lista = lista end
 end
@@ -983,12 +1005,18 @@ function E.tablero.dibujar()
     panel(x, y, tw, th, T"PROCESOS", sel == 6)
     if PR.lista then
         for k = 1, math.min(4, #PR.lista) do
-            local q = PR.lista[k]
+            local q = completar(PR.lista[k])
             local yy = y + 28 + (k - 1) * 30
             lg.setFont(F.chica); color(k == 1 and C.crema or C.tenue)
-            lg.print(recortar(F.chica, (q.nombre:gsub(" %b()$", "")), tw - 76), x + 14, yy)   -- sin el paréntesis: el nombre completo va en Procesos
-            color(q.cpu > 50 and C.alerta or C.oro); lg.printf(math.floor(q.cpu + 0.5) .. "%", x + tw - 60, yy, 46, "right")
-            barra(x + 14, yy + 18, tw - 28, 6, q.cpu / 100, q.cpu > 50 and C.alerta or C.acento)
+            local porRam = PR.orden == "ram"   -- ordenados por memoria: se ve la memoria, no el procesador
+            lg.print(recortar(F.chica, (q.nombre:gsub(" %b()$", "")), tw - (porRam and 100 or 76)), x + 14, yy)   -- sin el paréntesis: el nombre completo va en Procesos
+            if porRam then
+                color(C.oro); lg.printf(math.floor(q.ram + 0.5) .. " MB", x + tw - 88, yy, 74, "right")
+                barra(x + 14, yy + 18, tw - 28, 6, q.ram / math.max(D.ramTotal or 0, 1), C.acento)
+            else
+                color(q.cpu > 50 and C.alerta or C.oro); lg.printf(math.floor(q.cpu + 0.5) .. "%", x + tw - 60, yy, 46, "right")
+                barra(x + 14, yy + 18, tw - 28, 6, q.cpu / 100, q.cpu > 50 and C.alerta or C.acento)
+            end
         end
         lg.setFont(F.chica); color(C.tenue)
         lg.print(T("%s programas abiertos", PR.total), x + 14, y + 150)
@@ -1606,21 +1634,28 @@ end
 
 -- Procesos
 E.procesos = {sel = 1}
-function E.procesos.entrar() E.procesos.sel, E.procesos.selPid = 1, nil; leerProcesos() end
+function E.procesos.entrar() E.procesos.sel, E.procesos.selPid, E.procesos.top = 1, nil, 1; leerProcesos() end
 function E.procesos.dibujar()
     local P = E.procesos
     cabecera(T"procesos")
-    panel(16, 64, 608, 378, T"LOS QUE MÁS CONSUMEN AHORA")
-    lg.setFont(F.chica); color(C.tenue)
-    lg.print(T"procesador", 380, 72); lg.printf(T"memoria", 500, 72, 106, "right")
+    panel(16, 64, 608, 378)
+    lg.setFont(F.chica)
+    -- las tres columnas: la que ordena la lista va resaltada (X cambia el orden)
+    color(PR.orden == "nombre" and C.acento or C.tenue); lg.print(T"nombre", 42, 72)
+    color(PR.orden == "cpu" and C.acento or C.tenue); lg.print(T"procesador", 380, 72)
+    color(PR.orden == "ram" and C.acento or C.tenue); lg.printf(T"memoria", 500, 72, 106, "right")
+    local FILAS = 12
     local l = PR.lista
     if not l then puntos(32, 110) else
-        if P.selPid then for k, q in ipairs(l) do if q.pid == P.selPid and k <= 12 then P.sel = k end end end
-        P.sel = limitar(P.sel, 1, math.min(12, #l))
+        -- la selección sigue al programa (no a la fila) aunque la lista se reordene
+        if P.selPid then for k, q in ipairs(l) do if q.pid == P.selPid then P.sel = k; break end end end
+        P.sel = limitar(P.sel, 1, #l)
         P.selPid = l[P.sel] and l[P.sel].pid
-        for k = 1, math.min(12, #l) do
-            local q = l[k]
-            local yy = 96 + (k - 1) * 27
+        P.top = limitar(P.top or 1, 1, math.max(1, #l - FILAS + 1))
+        if P.sel < P.top then P.top = P.sel elseif P.sel > P.top + FILAS - 1 then P.top = P.sel - FILAS + 1 end
+        for k = P.top, math.min(#l, P.top + FILAS - 1) do
+            local q = completar(l[k])
+            local yy = 96 + (k - P.top) * 27
             local el = k == P.sel
             if el then color(C.marca); lg.rectangle("fill", 24, yy - 4, 592, 24, 4, 4); color(C.acento); px(30, yy + 6, 4, 4) end
             lg.setFont(el and F.normal or F.chica); color(q.protegido and (el and C.tenue or C.borde) or (el and C.crema or C.tenue))
@@ -1635,17 +1670,23 @@ function E.procesos.dibujar()
         lg.setFont(F.chica); color(C.tenue)
         lg.print(q and (q.protegido and T"Es parte del sistema: no se cierra desde aquí." or T"A para cerrarlo si se quedó trabado.") or "", 32, 418)
         lg.printf(T("%s programas", PR.total), 32, 418, 576, "right")
+        if P.top > 1 then color(C.tenue); lg.printf("^", 0, 72, 640, "center") end
+        if P.top + FILAS - 1 < #l then color(C.tenue); lg.printf("v", 0, 424, 640, "center") end
     end
     if P.trabajando then puntos(590, 72) end
-    ayudas({{"A", T"Cerrar"}, {"B", T"Volver"}})
+    ayudas({{"A", T"Cerrar"}, {"X", T"Orden"}, {"B", T"Volver"}})
 end
 function E.procesos.boton(b)
     local P = E.procesos
     local l = PR.lista
     if b == "arriba" or b == "abajo" then
-        if l then P.sel = limitar(P.sel + (b == "arriba" and -1 or 1), 1, math.min(12, #l)); P.selPid = l[P.sel].pid; sonar("tic") end
+        if l then P.sel = limitar(P.sel + (b == "arriba" and -1 or 1), 1, #l); P.selPid = l[P.sel].pid; sonar("tic") end
+    elseif b == "x" then
+        PR.orden = PR.orden == "cpu" and "ram" or (PR.orden == "ram" and "nombre" or "cpu")
+        if l then ordenarProcesos(l) end
+        sonar("tic")
     elseif b == "a" and l and l[P.sel] and not P.trabajando then
-        local q = l[P.sel]
+        local q = completar(l[P.sel])   -- con nombre y «protegido» calculados, aunque la lista se acabe de refrescar
         if q.protegido then sonar("error"); avisar(T"Es parte del sistema: mejor no cerrarlo.", C.alerta) return end
         preguntar(T("¿Cerrar %s?", q.nombre or q.comm), T"Si es un juego, se pierde lo que no hayas guardado.", function()
             P.trabajando = true
