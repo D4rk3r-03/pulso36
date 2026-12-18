@@ -174,7 +174,8 @@ M.en = {
     ["Cierra Pulso 36 y vuelve a abrir EmulationStation"] = "Closes Pulso 36 and reopens EmulationStation",
     ["Apaga y vuelve a encender"] = "Turns off and on again", ["Apaga ahora"] = "Turns off now",
     -- procesos
-    ["procesos"] = "processes", ["LOS QUE MÁS CONSUMEN AHORA"] = "TOP USAGE RIGHT NOW",
+    ["Orden"] = "Sort", ["nombre"] = "name",
+    ["procesos"] = "processes",
     ["Es parte del sistema: no se cierra desde aquí."] = "Part of the system: it cannot be closed from here.",
     ["A para cerrarlo si se quedó trabado."] = "A to close it if it got stuck.", ["%s programas"] = "%s programs",
     ["Es parte del sistema: mejor no cerrarlo."] = "Part of the system: better not close it.", ["¿Cerrar %s?"] = "Close %s?",
